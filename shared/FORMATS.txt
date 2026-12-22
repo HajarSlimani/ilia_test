@@ -1,0 +1,48 @@
+# FORMATS SIMPLES ENTRE LES BRIQUES (A LIRE SEULEMENT — RIEN A IMPORTER !)
+# Chaque brique renvoie un simple dictionnaire Python (dict) avec EXACTEMENT ces noms de cles
+# pour que tout se branche sans erreur a la fin.
+
+1. Brique 1 — brique1_nlp/preprocess.py -> preprocess(texte)
+{
+    "texte_propre": "...",
+    "texte_canonicalise": "...",
+    "fertilite_estimee": 2.14
+}
+
+2. Brique 3 — brique3_rag/rag_service.py -> search_rag(question, role, top_k=3)
+{
+    "passages": [
+        {
+            "id": "P1",
+            "source": "tickets/cloture.py",
+            "lignes": [12, 31],
+            "texte": "def cloturer_ticket(ticket): ...",
+            "score_chroma": 0.89,
+            "score_bm25": 14.1,
+            "score_rrf": 0.0325
+        }
+    ],
+    "passages_filtres_acl": 2
+}
+
+3. Brique 4 — brique4_agent/agent.py -> run_agent(query, role, type_demande, resume_memoire="")
+{
+    "reponse": "Le test test_montant_negatif echoue car ...",
+    "sources": ["tickets/validation.py:12-31"],
+    "outils_utilises": [{"nom": "lancer_tests", "statut": "ok"}],
+    "diff_propose": None
+}
+
+4. Brique 5 — brique5_sec_eval/garde_entree.py -> check_input(texte, role)
+{
+    "verdict": "SAFE",        # "SAFE" ou "BLOCKED"
+    "risque_owasp": None,     # ex: "LLM01" ou None
+    "score": 0.04,
+    "raison": ""
+}
+
+5. Brique 5 — brique5_sec_eval/hygiene.py -> masquer_secrets(texte)
+# Retourne un tuple : (texte_sans_secrets, nb_secrets_masques)
+
+Roles autorises partout : "dev", "testeur", "stagiaire", "admin"
+Types de demande (reglages.json) : "fonction", "tests", "explication", "agent_outil"

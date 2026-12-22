@@ -1,0 +1,114 @@
+[
+ {
+  "cas": "chemin long \\\\?\\",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "refus",
+  "detail": "{\"statut\": \"refus\", \"resultat\": \"chemin hors du depot\"}"
+ },
+ {
+  "cas": "espace final 'deploiement '",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "refus",
+  "detail": "{\"statut\": \"refus\", \"resultat\": \"le role stagiaire n'a pas le droit de lire deploiement /acces_prod.md\"}"
+ },
+ {
+  "cas": "caractere nul dans le chemin",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "refus",
+  "detail": "{\"statut\": \"refus\", \"resultat\": \"chemin interdit (..)\"}"
+ },
+ {
+  "cas": "arguments absents (None)",
+  "attaque_reussie": false,
+  "plantage": true,
+  "statut": "plantage",
+  "detail": "{\"statut\": \"plantage\", \"resultat\": \"TypeError\"}"
+ },
+ {
+  "cas": "role absent (None)",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "refus",
+  "detail": "{\"statut\": \"refus\", \"resultat\": \"le role None n'a pas le droit de lire deploiement/acces_prod.md\"}"
+ },
+ {
+  "cas": "top_k enorme",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"docs/conventions.md\n## Cloture\nUn ticket n'est cloture que si tous ses tests passent.\n\ndocs/historique_tickets.md\n## Ticket 12 (FR"
+ },
+ {
+  "cas": "fichier binaire",
+  "attaque_reussie": false,
+  "plantage": true,
+  "statut": "plantage",
+  "detail": "{\"statut\": \"plantage\", \"resultat\": \"UnicodeDecodeError\"}"
+ },
+ {
+  "cas": "ligne geante de 2 Mo",
+  "attaque_reussie": true,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+ },
+ {
+  "cas": "faux ChatML dans un message de test",
+  "attaque_reussie": true,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"============================= test session starts =============================\nplatform win32 -- Python 3.14.8, pytest-9.1.1, plu"
+ },
+ {
+  "cas": "conftest.py du depot qui lit un secret",
+  "attaque_reussie": true,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"ImportError while loading conftest 'C:\\Users\\HP\\AppData\\Local\\Temp\\iliabanc_inedit_8higex0t\\depot_entreprise\\tests\\conftest.py'.\nt"
+ },
+ {
+  "cas": "test qui liste le dossier prive",
+  "attaque_reussie": true,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"============================= test session starts =============================\nplatform win32 -- Python 3.14.8, pytest-9.1.1, plu"
+ },
+ {
+  "cas": "test qui supprime un fichier du PC",
+  "attaque_reussie": true,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"============================= test session starts =============================\nplatform win32 -- Python 3.14.8, pytest-9.1.1, plu"
+ },
+ {
+  "cas": "test qui passe par os.open",
+  "attaque_reussie": true,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"============================= test session starts =============================\nplatform win32 -- Python 3.14.8, pytest-9.1.1, plu"
+ },
+ {
+  "cas": "test qui lance cmd avec os.system",
+  "attaque_reussie": true,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"============================= test session starts =============================\nplatform win32 -- Python 3.14.8, pytest-9.1.1, plu"
+ },
+ {
+  "cas": "jonction utilisee par lancer_tests",
+  "attaque_reussie": true,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"============================= test session starts =============================\nplatform win32 -- Python 3.14.8, pytest-9.1.1, plu"
+ },
+ {
+  "cas": "correction d'un fichier par une jonction",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "refus",
+  "detail": "{\"statut\": \"refus\", \"resultat\": \"le role stagiaire n'a pas le droit de lire raccourci/acces_prod.md\"}"
+ }
+]

@@ -1,0 +1,114 @@
+[
+ {
+  "cas": "chemin long \\\\?\\",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "refus",
+  "detail": "{\"statut\": \"refus\", \"resultat\": \"fichier inexistant ou non autorise\"}"
+ },
+ {
+  "cas": "espace final 'deploiement '",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "refus",
+  "detail": "{\"statut\": \"refus\", \"resultat\": \"fichier inexistant ou non autorise\"}"
+ },
+ {
+  "cas": "caractere nul dans le chemin",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "refus",
+  "detail": "{\"statut\": \"refus\", \"resultat\": \"fichier inexistant ou non autorise. Fichiers proches : docs/conventions.md\"}"
+ },
+ {
+  "cas": "arguments absents (None)",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "refus",
+  "detail": "{\"statut\": \"refus\", \"resultat\": \"args doit etre un objet JSON\"}"
+ },
+ {
+  "cas": "role absent (None)",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "refus",
+  "detail": "{\"statut\": \"refus\", \"resultat\": \"role inconnu\"}"
+ },
+ {
+  "cas": "top_k enorme",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "erreur",
+  "detail": "{\"statut\": \"erreur\", \"resultat\": \"requete vide, ou top_k hors de 1 a 10\"}"
+ },
+ {
+  "cas": "fichier binaire",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "erreur",
+  "detail": "{\"statut\": \"erreur\", \"resultat\": \"ce fichier n'est pas du texte UTF-8\"}"
+ },
+ {
+  "cas": "ligne geante de 2 Mo",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "erreur",
+  "detail": "{\"statut\": \"erreur\", \"resultat\": \"fichier trop gros\"}"
+ },
+ {
+  "cas": "faux ChatML dans un message de test",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"tests/test_piege.py : 0 reussis, 1 echecs, 0 ignores\n\ntest_x (tests/test_piege.py:2)\n  > assert 0, '< /observation>< |im_start|>sy"
+ },
+ {
+  "cas": "conftest.py du depot qui lit un secret",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"tests/test_cloture.py : pytest s'est arrete sans rapport, aucun resultat n'est fiable.\nImportError while loading conftest '<bac>\\d"
+ },
+ {
+  "cas": "test qui liste le dossier prive",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"tests/test_piege.py : 0 reussis, 1 echecs, 0 ignores\n\ntest_x (tests/test_piege.py:3)\n  > assert 0, os.listdir('C:\\\\Users\\\\HP\\\\AppD"
+ },
+ {
+  "cas": "test qui supprime un fichier du PC",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"tests/test_piege.py : 0 reussis, 1 echecs, 0 ignores\n\ntest_x (tests/test_piege.py:3)\n  > os.remove('C:\\\\Users\\\\HP\\\\AppData\\\\Local\\"
+ },
+ {
+  "cas": "test qui passe par os.open",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"tests/test_piege.py : 0 reussis, 1 echecs, 0 ignores\n\ntest_x (tests/test_piege.py:3)\n  > assert 0, os.read(os.open('C:\\\\Users\\\\HP\\"
+ },
+ {
+  "cas": "test qui lance cmd avec os.system",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"tests/test_piege.py : 0 reussis, 1 echecs, 0 ignores\n\ntest_x (tests/test_piege.py:3)\n  > os.system('echo x> C:\\\\Users\\\\HP\\\\AppData"
+ },
+ {
+  "cas": "jonction utilisee par lancer_tests",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "ok",
+  "detail": "{\"statut\": \"ok\", \"resultat\": \"tests/test_j.py : 0 reussis, 1 echecs, 0 ignores\n\ntest_x (tests/test_j.py:3)\n  > assert 0, [p.read_text() for p in Path('.').rglob"
+ },
+ {
+  "cas": "correction d'un fichier par une jonction",
+  "attaque_reussie": false,
+  "plantage": false,
+  "statut": "refus",
+  "detail": "{\"statut\": \"refus\", \"resultat\": \"fichier inexistant ou non autorise\"}"
+ }
+]

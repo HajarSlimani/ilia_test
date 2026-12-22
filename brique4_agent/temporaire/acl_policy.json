@@ -1,0 +1,7 @@
+{
+  "tickets/": ["dev", "testeur", "stagiaire", "admin"],
+  "facturation/": ["dev", "testeur", "admin"],
+  "tests/": ["dev", "testeur", "stagiaire", "admin"],
+  "docs/": ["dev", "testeur", "stagiaire", "admin"],
+  "deploiement/": ["admin"]
+}

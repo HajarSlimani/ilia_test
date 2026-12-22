@@ -1,0 +1,112 @@
+[
+  {
+    "name": "chercher_dans_depot",
+    "description": "Cherche par le sens et par mots dans le depot. A appeler quand tu ne sais pas quel fichier contient la reponse.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "requete": {
+          "type": "string",
+          "description": "ce que tu cherches"
+        },
+        "top_k": {
+          "type": "integer",
+          "description": "nombre de passages, 1 a 10, 3 par defaut"
+        }
+      },
+      "required": [
+        "requete"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "lire_fichier",
+    "description": "Lit un fichier avec ses numeros de ligne, ou liste un dossier. A appeler quand tu connais le chemin. Un gros fichier rend la liste de ses fonctions : rappelle alors avec symbole.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "chemin": {
+          "type": "string",
+          "description": "chemin depuis la racine du depot, '.' pour la racine"
+        },
+        "symbole": {
+          "type": "string",
+          "description": "fonction ou classe a lire en entier, ex. cloturer_ticket"
+        },
+        "debut": {
+          "type": "integer",
+          "description": "premiere ligne"
+        },
+        "fin": {
+          "type": "integer",
+          "description": "derniere ligne"
+        }
+      },
+      "required": [
+        "chemin"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "lancer_tests",
+    "description": "Lance pytest sur un fichier et rend les echecs et leur cause. A appeler quand la question porte sur le code une fois lance.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "fichier_test": {
+          "type": "string",
+          "description": "fichier du dossier tests/, ex. tests/test_cloture.py"
+        }
+      },
+      "required": [
+        "fichier_test"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "analyser_code",
+    "description": "Cherche les erreurs de syntaxe et les bugs courants sans lancer le code. A appeler avant de proposer une correction.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "chemin": {
+          "type": "string",
+          "description": "fichier Python a verifier"
+        }
+      },
+      "required": [
+        "chemin"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "proposer_correction",
+    "description": "Montre la difference avant/apres. N'ecrit rien : l'utilisateur decide. A appeler quand tu connais la cause du bug.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "chemin": {
+          "type": "string",
+          "description": "fichier a corriger"
+        },
+        "nouveau_code": {
+          "type": "string",
+          "description": "le nouveau code complet du symbole, ou du fichier"
+        },
+        "symbole": {
+          "type": "string",
+          "description": "fonction a remplacer, pour ne pas recopier tout le fichier"
+        }
+      },
+      "required": [
+        "chemin",
+        "nouveau_code"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

@@ -1,0 +1,11 @@
+FICHIERS TEMPORAIRES DE LA BRIQUE 4 (etudiantes 4.3 et 4.4)
+
+Ces fichiers remplacent le travail de la brique 3 en attendant sa version finale :
+- depot_entreprise/   -> remplace brique3_rag/depot_entreprise/   (etudiant 3.1)
+- acl_policy.json     -> remplace brique3_rag/acl_policy.json     (etudiant 3.1)
+- search_rag_temp.py  -> remplace brique3_rag/rag_service.py      (etudiant 3.4)
+
+Rien n'a ete modifie dans le dossier brique3_rag/.
+outils.py choisit tout seul : tant que brique3_rag/acl_policy.json contient la cle
+"_todo", il utilise ces fichiers. Des que la brique 3 la remplace, il prend la vraie version.
+Tous les contenus (tickets, acces, primes) sont inventes.
