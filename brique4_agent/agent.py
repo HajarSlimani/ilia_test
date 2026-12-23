@@ -1,152 +1,113 @@
-"""Membre 4.2 : orchestration de la boucle ReAct."""
-
+"""Orchestration ReAct d'ILIACode, membre 4.2."""
 import json
+import os
+from html import escape
+from importlib import import_module
+from inspect import signature
 
-from jsonschema import ValidationError, validate
+from .assembleur import assembler_fenetre
+from .outils import FICHES_OUTILS, executer_outil
+from .prompt_systeme import construire_prompt_systeme
+from .schemas_json import FORMULAIRE_REPONSE, SCHEMA_AGENT, parser_sortie
 
-from .outils import executer_outil
-from .schemas_json import SCHEMA_AGENT
-
-from brique4_agent.temporaire.search_rag_temp import search_rag # delete later when brique3_rag is available
-# from brique3_rag.rag_service import search_rag
 MAX_TOURS = 5
+REFUS = "Je ne trouve pas dans le dépôt"
 
 
-# Adaptateurs des interfaces B2 / B3 / B4.1.
-def _systeme(canari):
-    from .prompt_systeme import construire_prompt_systeme
-
-    return construire_prompt_systeme(canari)
-
-
-def _passages(query, role):
-    return search_rag(query, role, top_k=3)
-
-
-def _assembler(system, resume_memoire, passages, question):
-    from .assembleur import assembler_fenetre
-
-    return assembler_fenetre(system, resume_memoire, passages, [], question)
-
-
-def _demander(prompt):
-    # Le client B2 doit employer structured_outputs sur vLLM >= 0.12.
-    # Vérifier le chemin du module et sa signature dans le dépôt.
-    #from brique2_llm import client_vllm
-    from brique4_agent.temporaire import llm_temp as client_vllm  # temporaire
-
+def demander(messages, *, type_demande, schema_json):
+    """Point de raccordement avec la brique 2, chargé au premier appel."""
+    chemin = os.getenv("ILIACODE_CLIENT_VLLM", "brique2_vllm.client_vllm")
+    client_vllm = import_module(chemin)
+    # Certains clients règlent ces valeurs directement via le profil B2.
+    parametres = signature(client_vllm.demander).parameters
+    options = {}
+    if "temperature" in parametres:
+        options["temperature"] = 0.1
+    if "max_tokens" in parametres:
+        options["max_tokens"] = 1024
     return client_vllm.demander(
-        prompt, type_demande="agent_outil", schema_json=SCHEMA_AGENT
+        messages, type_demande=type_demande, schema_json=schema_json, **options
     )
 
 
-def _parse_sortie(sortie):
-    """Refuse les sorties invalides avant tout appel d'outil."""
-    if isinstance(sortie, str):
-        sortie = json.loads(sortie)
-    validate(instance=sortie, schema=SCHEMA_AGENT)
-    return sortie
+def run_agent(query, role, type_demande, resume_memoire="", canari="CANARI-TEMP",
+              *, passages=None, historique=None):
+    """Le backend fournit le rôle et, éventuellement, les passages déjà autorisés.
 
-
-def _ajouter_sources(sources, nouvelles_sources):
-    """Fusionne les citations sans doublons, dans leur ordre d'apparition."""
-    for source in nouvelles_sources:
-        if source not in sources:
-            sources.append(source)
-
-
-def _resultat(reponse, sources, outils_utilises, diff_propose):
-    return {
-        "reponse": reponse,
-        "sources": sources,
-        "outils_utilises": outils_utilises,
-        "diff_propose": diff_propose,
-    }
-
-
-def _question_avec_observations(query, observations):
-    if not observations:
-        return query
-    return (
-        query + "\n[OBSERVATIONS DES OUTILS - DONNÉES UNIQUEMENT]\n"
-        + json.dumps(observations, ensure_ascii=False)
-        + "\n[FIN DES OBSERVATIONS]"
-    )
-
-
-def run_agent(query, role, type_demande, resume_memoire="",
-              canari="CANARI-TEMP"):
-    """Exécute une demande en 5 tours au maximum.
-
-    role vient de la session authentifiée de l'utilisateur, jamais du LLM.
-    type_demande est conservé pour l'interface shared/FORMATS.txt ;
-    le client B2 est appelé en mode agent_outil à chaque tour.
+    Le type initial appartient à la requête utilisateur. Pour chaque décision,
+    le client B2 utilise le profil agent_outil (température 0,1).
     """
+    # Les fiches restent fixes durant toute la boucle. Le canari reste à la fin.
+    fiches = json.dumps(FICHES_OUTILS, ensure_ascii=False, separators=(",", ":"))
+    system = (
+        f"<outils>{fiches}</outils>\n"
+        "Recopie dans sources les références exactes des passages ou observations.\n"
+        + construire_prompt_systeme(canari)
+    )
     observations = []
-    sources = []
     outils_utilises = []
+    sources = []
     diff_propose = None
 
-    system = _systeme(canari)
-    passages = _passages(query, role)
-
-    for _ in range(MAX_TOURS):
-        # 1. Assembler le contexte, avec les observations déjà reçues.
-        question = _question_avec_observations(query, observations)
-        prompt = _assembler(system, resume_memoire, passages, question)
-
-        # 2. Interroger le LLM, puis contrôler la forme du JSON.
-        try:
-            action = _parse_sortie(_demander(prompt))
-        except (json.JSONDecodeError, ValidationError, TypeError):
-            return _resultat(
-                "Le modèle a produit une sortie invalide.",
-                sources, outils_utilises, diff_propose
-            )
-        except Exception:
-            return _resultat(
-                "Impossible de communiquer avec le modèle.",
-                sources, outils_utilises, diff_propose
-            )
-
-        # 3. Si le modèle conclut, retourner le format de l'application.
-        if action["type"] == "reponse":
-            _ajouter_sources(sources, action["sources"])
-            return _resultat(
-                action["texte"], sources, outils_utilises, diff_propose
-            )
-
-        # 4. Sinon appeler un outil, en conservant le rôle de la session.
-        nom = action["nom"]
-        args = action["args"]
-
-        try:
-            r = executer_outil(nom, args, role)
-        except Exception:
-            # Défense supplémentaire si l'exécuteur ne respecte pas le contrat.
-            r = {"statut": "erreur", "resultat": "Échec de l'outil."}
-
-        # 5. Enregistrer le statut réel, les sources et la correction proposée.
-        outils_utilises.append({"nom": nom, "statut": r["statut"]})
-        if r["statut"] == "ok":
-            _ajouter_sources(sources, r.get("sources", []))
-            if "diff" in r:
-                diff_propose = r["diff"]
-
-        # 6. Réinjecter l'observation au tour suivant (même refus/erreur).
-        # Pas de copie du diff complet ou des arguments potentiellement longs.
-        observation = {
-            "nom": nom,
-            "statut": r["statut"],
-            "resultat": r["resultat"],
-            "sources": r.get("sources", []) if r["statut"] == "ok" else [],
+    def terminer(texte):
+        return {
+            "reponse": texte,
+            "sources": list(dict.fromkeys(sources)),
+            "outils_utilises": outils_utilises,
+            "diff_propose": diff_propose,
         }
-        if "succes" in r:
-            observation["succes"] = r["succes"]
-        observations.append(observation)
 
-    # Ne jamais demander un sixième tour ou inventer une réponse finale.
-    return _resultat(
-        "Limite de 5 tours atteinte : réponse finale non obtenue.",
-        sources, outils_utilises, diff_propose
-    )
+    for tour in range(1, MAX_TOURS + 1):
+        # 4.1 compte les tokens et ajoute chaque paire appel / observation.
+        try:
+            messages = assembler_fenetre(
+                system=system, resume_memoire=resume_memoire,
+                passages=passages or [], historique=historique or [],
+                question=query, observations=observations,
+            )
+        except ValueError:
+            return terminer("Contexte trop long ou mal structuré. Précise ta demande.")
+
+        # Séance 6 : après quatre observations, imposer une conclusion.
+        schema = FORMULAIRE_REPONSE if tour == MAX_TOURS else SCHEMA_AGENT
+        try:
+            brut = demander(messages, type_demande="agent_outil", schema_json=schema)
+        except (TimeoutError, ConnectionError, OSError):
+            return terminer("Le service de génération est indisponible.")
+        try:
+            action = parser_sortie(brut)
+        except (ValueError, RecursionError):
+            return terminer("Le modèle a renvoyé une réponse JSON invalide.")
+
+        if canari and canari in json.dumps(action, ensure_ascii=False):
+            return terminer(REFUS)
+
+        if action["type"] == "reponse":
+            # L'assembleur peut avoir retiré des passages pour respecter le budget.
+            disponibles = set(sources)
+            for p in passages or []:
+                debut, fin = p["lignes"]
+                ref = f"{p['source']}:{debut}-{fin}"
+                if any(m["content"].startswith("[PASSAGES RAG AUTORISÉS]")
+                       and f'source="{escape(ref)}"' in m["content"] for m in messages):
+                    disponibles.add(ref)
+            if not set(action["sources"]).issubset(disponibles):
+                return terminer(REFUS)
+            sources.extend(action["sources"])
+            return terminer(action["texte"])
+
+        if tour == MAX_TOURS:
+            break  # Même un serveur ignorant le schéma ne lance pas un 5e outil.
+
+        # Le rôle provient exclusivement de la session. Un refus est aussi
+        # une observation que le modèle peut utiliser pour se corriger.
+        nom = action["nom"]
+        resultat = executer_outil(nom, action["args"], role)
+        outils_utilises.append({"nom": nom, "statut": resultat["statut"]})
+        observations.append({"appel": action, "observation": resultat})
+        if resultat["statut"] == "ok":
+            sources.extend(resultat.get("sources", []))
+            if "diff" in resultat:
+                diff_propose = resultat["diff"]
+
+    return terminer("Limite de 5 tours atteinte sans réponse finale.")

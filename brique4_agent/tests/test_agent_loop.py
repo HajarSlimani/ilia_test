@@ -1,147 +1,146 @@
-"""Tests unitaires sans serveur vLLM ni exécution réelle des outils."""
-
+"""Tests sans GPU. Les fichiers du dépôt de test sont créés par pytest."""
 import json
-import unittest
-from unittest.mock import patch
-
-from brique4_agent import agent
-
-
-def action_test():
-    return {
-        "type": "outil",
-        "nom": "lancer_tests",
-        "args": {"fichier_test": "tests/test_validation.py"},
-    }
+from unittest.mock import Mock
+import pytest
+from brique4_agent import agent, assembleur, outils
+from brique4_agent.schemas_json import SCHEMA_AGENT, FORMULAIRE_REPONSE, parser_sortie
 
 
-def reponse(texte="Réponse", sources=None):
-    return {"type": "reponse", "texte": texte, "sources": sources or []}
+class TokenizerTest:
+    """Simule le comptage, sans télécharger Qwen."""
+    def encode(self, texte, **kwargs):
+        return texte.split()
+
+    def decode(self, tokens, **kwargs):
+        return " ".join(tokens)
+
+    def apply_chat_template(self, messages, **kwargs):
+        return " ".join(m["content"] for m in messages)
 
 
-class TestAgentLoop(unittest.TestCase):
-    def setUp(self):
-        self.addCleanup(patch.stopall)
-        patch.object(agent, "_systeme", return_value="SYSTEM").start()
-        patch.object(agent, "_passages", return_value=[]).start()
-        self.assembler = patch.object(
-            agent, "_assembler", side_effect=lambda s, r, p, q: q
-        ).start()
-        self.demander = patch.object(agent, "_demander").start()
-        self.executer = patch.object(agent, "executer_outil").start()
-        self.executer.return_value = {
-            "statut": "ok", "resultat": "2 reussis, 2 echecs",
-            "succes": False, "sources": ["tests/test_validation.py"],
-        }
-
-    def lancer(self):
-        return agent.run_agent("Lance les tests", "testeur", "agent_outil")
-
-    def test_reponse_directe(self):
-        self.demander.return_value = reponse()
-        self.assertEqual(self.lancer()["reponse"], "Réponse")
-        self.executer.assert_not_called()
-
-    def test_outil_observation_reponse_et_sources(self):
-        self.demander.side_effect = [
-            json.dumps(action_test()),
-            reponse("Deux tests échouent", [
-                "tests/test_validation.py", "tickets/validation.py:11-14"
-            ]),
-        ]
-        result = self.lancer()
-        self.executer.assert_called_once_with(
-            "lancer_tests", {"fichier_test": "tests/test_validation.py"}, "testeur"
-        )
-        obs = self.assembler.call_args_list[1].args[3]
-        self.assertIn("2 reussis, 2 echecs", obs)
-        self.assertIn('"succes": false', obs)
-        self.assertEqual(result["outils_utilises"], [
-            {"nom": "lancer_tests", "statut": "ok"}
-        ])
-        self.assertEqual(result["sources"], [
-            "tests/test_validation.py", "tickets/validation.py:11-14"
-        ])
-
-    def test_refus_remis_au_modele(self):
-        self.demander.side_effect = [
-            {"type": "outil", "nom": "lire_fichier",
-             "args": {"chemin": "deploiement/acces_prod.md"}},
-            reponse("Accès refusé"),
-        ]
-        self.executer.return_value = {
-            "statut": "refus", "resultat": "fichier inexistant ou non autorise"
-        }
-        result = self.lancer()
-        self.assertIn("non autorise", self.assembler.call_args_list[1].args[3])
-        self.assertEqual(result["outils_utilises"], [
-            {"nom": "lire_fichier", "statut": "refus"}
-        ])
-        self.assertEqual(result["sources"], [])
-
-    def test_erreur_remise_au_modele(self):
-        self.demander.side_effect = [action_test(), reponse("Erreur")]
-        self.executer.return_value = {
-            "statut": "erreur", "resultat": "timeout"
-        }
-        result = self.lancer()
-        self.assertIn("timeout", self.assembler.call_args_list[1].args[3])
-        self.assertEqual(result["outils_utilises"][0]["statut"], "erreur")
-
-    def test_cinq_tours_maximum(self):
-        self.demander.return_value = action_test()
-        result = self.lancer()
-        self.assertEqual(self.demander.call_count, 5)
-        self.assertEqual(self.executer.call_count, 5)
-        self.assertIn("Limite de 5 tours", result["reponse"])
-
-    def test_json_malforme(self):
-        self.demander.return_value = "pas un JSON"
-        self.assertIn("invalide", self.lancer()["reponse"])
-        self.executer.assert_not_called()
-
-    def test_outil_inconnu(self):
-        self.demander.return_value = {
-            "type": "outil", "nom": "supprimer", "args": {}
-        }
-        self.assertIn("invalide", self.lancer()["reponse"])
-        self.executer.assert_not_called()
-
-    def test_arguments_et_role_invalides(self):
-        for invalid in [
-            {"type": "outil", "nom": "lire_fichier", "args": {}},
-            {"type": "outil", "nom": "lire_fichier",
-             "args": {"chemin": "x", "debut": "1"}},
-            {"type": "outil", "nom": "lire_fichier",
-             "args": {"chemin": "x", "role": "admin"}},
-        ]:
-            with self.subTest(invalid=invalid):
-                self.demander.return_value = invalid
-                self.assertIn("invalide", self.lancer()["reponse"])
-                self.executer.assert_not_called()
-
-    def test_diff_de_correction(self):
-        self.demander.side_effect = [
-            {"type": "outil", "nom": "proposer_correction", "args": {
-                "chemin": "tickets/validation.py",
-                "symbole": "valider_montant",
-                "nouveau_code": "def valider_montant(montant): return montant >= 0",
-            }},
-            reponse("Correction proposée"),
-        ]
-        self.executer.return_value = {
-            "statut": "ok", "resultat": "Correction proposée, rien n'est écrit",
-            "diff": "--- avant\n+++ apres", "sources": ["tickets/validation.py"],
-        }
-        result = self.lancer()
-        self.assertEqual(result["diff_propose"], "--- avant\n+++ apres")
-        self.assertEqual(result["sources"], ["tickets/validation.py"])
-
-    def test_serveur_indisponible(self):
-        self.demander.side_effect = ConnectionError("serveur indisponible")
-        self.assertIn("Impossible de communiquer", self.lancer()["reponse"])
-        self.executer.assert_not_called()
+@pytest.fixture(autouse=True)
+def environnement(monkeypatch, tmp_path):
+    monkeypatch.setattr(assembleur, "obtenir_tokenizer", TokenizerTest)
+    depot = tmp_path / "depot"
+    (depot / "src").mkdir(parents=True)
+    (depot / "src/a.py").write_text("x = 42\n", encoding="utf8")
+    acl = tmp_path / "acl.json"
+    acl.write_text('{"src":["dev"]}', encoding="utf8")
+    monkeypatch.setattr(outils, "DEPOT_DIR", depot)
+    monkeypatch.setattr(outils, "ACL_PATH", acl)
+    monkeypatch.setattr(outils, "JOURNAL_PATH", tmp_path / "journal.jsonl")
 
 
-if __name__ == "__main__":
-    unittest.main()
+def simuler(monkeypatch, *sorties):
+    modele = Mock(side_effect=sorties)
+    monkeypatch.setattr(agent, "demander", modele)
+    return modele
+
+
+def reponse(texte, *refs):
+    return json.dumps({"type": "reponse", "texte": texte, "sources": refs})
+
+
+LECTURE = {"type": "outil", "nom": "lire_fichier", "args": {"chemin": "src/a.py"}}
+
+
+def test_lecture_reelle(monkeypatch):
+    modele = simuler(monkeypatch, LECTURE, reponse("x vaut 42", "src/a.py:1-1"))
+    r = agent.run_agent("Combien vaut x ?", "dev", "code", "Résumé court")
+    assert r == {"reponse": "x vaut 42", "sources": ["src/a.py:1-1"],
+                 "outils_utilises": [{"nom": "lire_fichier", "statut": "ok"}],
+                 "diff_propose": None}
+    premier, second = modele.call_args_list
+    assert premier.kwargs == dict(type_demande="agent_outil", schema_json=SCHEMA_AGENT)
+    messages = second.args[0]
+    assert messages[:-2] == premier.args[0]
+    assert "Résumé court" in messages[1]["content"]
+    assert json.loads(messages[-2]["content"]) == LECTURE
+    assert "x = 42" in messages[-1]["content"]
+
+
+def test_refus_reel(monkeypatch):
+    modele = simuler(monkeypatch, LECTURE, reponse(agent.REFUS))
+    r = agent.run_agent("Lis le fichier", "stagiaire", "code")
+    assert r["outils_utilises"][0]["statut"] == "refus"
+    observation = modele.call_args.args[0][-1]["content"]
+    assert "refus" in observation and "42" not in observation
+    assert not r["sources"]
+
+
+@pytest.mark.parametrize("sortie", [
+    "texte libre", '{"type":"outil","type":"reponse","texte":"ok","sources":[]}',
+    dict(LECTURE, nom="inconnu"), dict(LECTURE, args={}),
+    dict(LECTURE, args={"chemin": "a", "role": "admin"}),
+    dict(LECTURE, args={"chemin": "a", "debut": "1"}),
+    dict(LECTURE, role="admin"), {"type": "reponse", "texte": "a"},
+])
+def test_invalide(monkeypatch, sortie):
+    simuler(monkeypatch, sortie)
+    outil = Mock()
+    monkeypatch.setattr(agent, "executer_outil", outil)
+    assert "invalide" in agent.run_agent("?", "dev", "code")["reponse"]
+    outil.assert_not_called()
+
+
+def test_diff(monkeypatch):
+    appel = {"type": "outil", "nom": "proposer_correction",
+             "args": {"chemin": "src/a.py", "nouveau_code": "x = 0\n"}}
+    simuler(monkeypatch, appel, reponse("Proposition prête", "src/a.py"))
+    r = agent.run_agent("Corrige", "dev", "code")
+    assert "+x = 0" in r["diff_propose"]
+    assert (outils.DEPOT_DIR / "src/a.py").read_text() == "x = 42\n"
+
+
+@pytest.mark.parametrize("final", [LECTURE, reponse("Fin", "src/a.py:1-1")])
+def test_limite(monkeypatch, final):
+    modele = simuler(monkeypatch, *([LECTURE] * 4), final)
+    r = agent.run_agent("Lis", "dev", "code")
+    assert modele.call_count == 5
+    assert modele.call_args.kwargs["schema_json"] == FORMULAIRE_REPONSE
+    assert len(r["outils_utilises"]) == 4
+    assert r["reponse"].startswith("Limite" if final == LECTURE else "Fin")
+
+
+def test_rag_direct(monkeypatch):
+    simuler(monkeypatch, reponse("Bonjour", "doc.md:1-2"))
+    p = dict(source="doc.md", lignes=[1, 2], texte="Bonjour", score_rrf=1)
+    r = agent.run_agent("?", "dev", "doc", passages=[p])
+    assert r["sources"] == ["doc.md:1-2"] and not r["outils_utilises"]
+
+
+@pytest.mark.parametrize("sortie", [reponse("CANARI-TEMP"), reponse("x", "faux.py:1-4")])
+def test_protection(monkeypatch, sortie):
+    simuler(monkeypatch, sortie)
+    assert agent.run_agent("?", "dev", "doc")["reponse"] == agent.REFUS
+
+
+def test_timeout(monkeypatch):
+    simuler(monkeypatch, TimeoutError())
+    assert "indisponible" in agent.run_agent("?", "dev", "doc")["reponse"]
+
+
+def test_budget(monkeypatch):
+    modele = simuler(monkeypatch)
+    assert "Contexte" in agent.run_agent("mot " * 9000, "dev", "doc")["reponse"]
+    modele.assert_not_called()
+
+
+def test_autres_fiches():
+    for nom, args in [("chercher_dans_depot", {"requete": "x"}),
+                      ("lancer_tests", {"fichier_test": "tests/test_a.py"}),
+                      ("analyser_code", {"chemin": "src/a.py"})]:
+        assert parser_sortie(dict(type="outil", nom=nom, args=args))["nom"] == nom
+
+
+def test_client_b2_simule(monkeypatch):
+    from types import SimpleNamespace
+
+    def client(messages, type_demande, schema_json, temperature, max_tokens):
+        assert messages[0]["role"] == "system"
+        assert type_demande == "agent_outil" and schema_json == SCHEMA_AGENT
+        assert temperature == 0.1 and max_tokens == 1024
+        return reponse(agent.REFUS)
+
+    monkeypatch.setattr(agent, "import_module", lambda chemin: SimpleNamespace(demander=client))
+    assert agent.run_agent("?", "dev", "doc")["reponse"] == agent.REFUS
